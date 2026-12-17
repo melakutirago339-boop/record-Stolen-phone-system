@@ -663,25 +663,16 @@ gpsButton.addEventListener("click", function () {
         return;
     }
 
-    const map = L.map("map").setView(
-        [defaultLat, defaultLon], defaultZoom
-    );
-
-    
-const satelliteLayer = L.tileLayer(
-    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    {
-        maxZoom: 19,
-        attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
-    }
+   
+const map = L.map("map").setView(
+    [defaultLat, defaultLon], defaultZoom
 );
 
-
 const satelliteLayer = L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     {
         maxZoom: 19,
-        attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+        attribution: "Tiles © Esri, Maxar, Earthstar Geographics"
     }
 );
 
@@ -693,15 +684,16 @@ const streetLayer = L.tileLayer(
     }
 );
 
-satelliteLayer.addTo(historyMap);
+// Default map
+satelliteLayer.addTo(map);
 
+// Map switching
 L.control.layers({
     "Satellite View": satelliteLayer,
     "Street Map": streetLayer
-}).addTo(historyMap);
+}).addTo(map);
 
-
-    let marker = null;
+let marker = null;
 
     function showError(text) {
         message.textContent = text;
@@ -886,40 +878,30 @@ const authorizedLocationIcon = L.divIcon({
     popupAnchor: [0, -9]
 });
 
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    
+const historySatelliteLayer = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(historyMap);
+        attribution: "Tiles © Esri, Maxar, Earthstar Geographics"
+    }
+);
 
-    const markers = [];
-    const rows = document.querySelectorAll(".table-wrap tbody tr");
-        
-    // Add authorized locations without duplicate map markers.
-    const authorizedLocations = {{ authorized_locations | tojson }};
-    const authorizedCoordinateKeys = new Set();
+const historyStreetLayer = L.tileLayer(
+    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+    }
+);
 
-    authorizedLocations.forEach(function (location) {
-        const lat = Number(location.latitude);
-        const lon = Number(location.longitude);
+historySatelliteLayer.addTo(historyMap);
 
-        if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
-            lat < -90 || lat > 90 ||
-            lon < -180 || lon > 180) {
-            return;
-        }
-
-        // Skip locations with the same coordinates.
-        const coordinateKey = lat.toFixed(6) + "," + lon.toFixed(6);
-
-        if (authorizedCoordinateKeys.has(coordinateKey)) {
-            return;
-        }
-
-        authorizedCoordinateKeys.add(coordinateKey);
-
-       const marker = L.marker([lat, lon], {
-    icon: authorizedLocationIcon
+L.control.layers({
+    "Satellite View": historySatelliteLayer,
+    "Street Map": historyStreetLayer
 }).addTo(historyMap);
+
         const popup = document.createElement("div");
 
         function addAuthorizedDetail(label, value) {
