@@ -887,19 +887,39 @@ let marker = null;
     const coordinateKeys = new Set();
     const gpsGroups = new Map();
 
-    const gpsIcon = L.divIcon({
-        className: "gps-marker",
-        html: '<div style="background:#2563eb;width:18px;height:18px;border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #0008"></div>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9]
-    });
+    
+const gpsIcon = L.divIcon({
+    className: "gps-marker",
+    html: `
+        <div style="
+            width:28px;
+            height:28px;
+            background:#0757e8;
+            border:4px solid white;
+            border-radius:50%;
+            box-shadow:0 0 0 4px #0757e866, 0 3px 10px #000;
+        "></div>
+    `,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14]
+});
 
-    const authorizedIcon = L.divIcon({
-        className: "authorized-marker",
-        html: '<div style="background:#16a34a;width:18px;height:18px;border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #0008"></div>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9]
-    });
+const authorizedIcon = L.divIcon({
+    className: "authorized-marker",
+    html: `
+        <div style="
+            width:28px;
+            height:28px;
+            background:#00a83b;
+            border:4px solid white;
+            border-radius:50%;
+            box-shadow:0 0 0 4px #00a83b66, 0 3px 10px #000;
+        "></div>
+    `,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14]
+});
+
 
     function validCoordinates(lat, lon) {
         return Number.isFinite(lat) &&
