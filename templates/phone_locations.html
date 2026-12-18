@@ -514,7 +514,7 @@
                 </thead>
 
                 <tbody>
-                {% for item in locations %}
+               <tr data-permission-confirmed="{{ 'true' if item.permission_confirmed else 'false' }}">
                     <tr>
                         <td>{{ item.imei }}</td>
                         <td>{{ item.location }}</td>
@@ -840,260 +840,251 @@ let marker = null;
 })();
 </script>
 
+
 <script>
 (function () {
     "use strict";
 
-    const mapElement =
-        document.getElementById("recordedLocationsMap");
+    const mapElement = document.getElementById("recordedLocationsMap");
+    const message = document.getElementById("historyMapMessage");
 
-    const message =
-        document.getElementById("historyMapMessage");
-
-    if (!mapElement || !message) {
-        return;
-    }
+    if (!mapElement || !message) return;
 
     if (typeof L === "undefined") {
-        message.textContent =
-            "Map library could not load. Reload the page and try again.";
+        message.textContent = "Map library could not load. Check internet connection.";
         message.className = "error";
         return;
     }
 
-    const historyMap = L.map("recordedLocationsMap");
-    const gpsHistoryIcon = L.divIcon({
-    className: "custom-gps-marker",
-    html: '<div style="background:#2563eb;width:18px;height:18px;border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #0008;"></div>',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-    popupAnchor: [0, -9]
-});
+    const historyMap = L.map("recordedLocationsMap")
+        .setView([8.9806, 38.7578], 11);
 
-const authorizedLocationIcon = L.divIcon({
-    className: "custom-authorized-marker",
-    html: '<div style="background:#16a34a;width:18px;height:18px;border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #0008;"></div>',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-    popupAnchor: [0, -9]
-});
+    const satellite = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        {
+            maxZoom: 19,
+            attribution: "Tiles © Esri, Maxar"
+        }
+    );
 
-    
-const historySatelliteLayer = L.tileLayer(
-    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    {
-        maxZoom: 19,
-        attribution: "Tiles © Esri, Maxar, Earthstar Geographics"
+    const street = L.tileLayer(
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors"
+        }
+    );
+
+    satellite.addTo(historyMap);
+
+    L.control.layers({
+        "Satellite View": satellite,
+        "Street Map": street
+    }).addTo(historyMap);
+
+    const markers = [];
+    const coordinateKeys = new Set();
+    const gpsGroups = new Map();
+
+    const gpsIcon = L.divIcon({
+        className: "gps-marker",
+        html: '<div style="background:#2563eb;width:18px;height:18px;border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #0008"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+    });
+
+    const authorizedIcon = L.divIcon({
+        className: "authorized-marker",
+        html: '<div style="background:#16a34a;width:18px;height:18px;border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #0008"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+    });
+
+    function validCoordinates(lat, lon) {
+        return Number.isFinite(lat) &&
+            Number.isFinite(lon) &&
+            lat >= -90 && lat <= 90 &&
+            lon >= -180 && lon <= 180;
     }
-);
 
-const historyStreetLayer = L.tileLayer(
-    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
+    function addDetail(container, label, value) {
+        const line = document.createElement("div");
+        const strong = document.createElement("strong");
+
+        strong.textContent = label + ": ";
+        line.appendChild(strong);
+        line.appendChild(
+            document.createTextNode(
+                value == null || value === "" ? "-" : String(value)
+            )
+        );
+
+        container.appendChild(line);
     }
-);
 
-historySatelliteLayer.addTo(historyMap);
+    // --------------------------------
+    // GPS LOCATION HISTORY
+    // --------------------------------
 
-L.control.layers({
-    "Satellite View": historySatelliteLayer,
-    "Street Map": historyStreetLayer
-}).addTo(historyMap);
+    const rows = document.querySelectorAll(
+        ".location-history-table tbody tr"
+    );
+
+    rows.forEach(function (row) {
+        if (row.dataset.permissionConfirmed !== "true") {
+            return;
+        }
+
+        const cells = row.querySelectorAll("td");
+
+        if (cells.length < 9) return;
+
+        const imei = cells[0].textContent.trim();
+        const place = cells[1].textContent.trim();
+        const lat = Number(cells[2].textContent.trim());
+        const lon = Number(cells[3].textContent.trim());
+
+        if (!validCoordinates(lat, lon)) return;
+
+        const key = lat.toFixed(6) + "," + lon.toFixed(6);
+
+        if (!gpsGroups.has(key)) {
+            gpsGroups.set(key, {
+                lat: lat,
+                lon: lon,
+                records: []
+            });
+        }
+
+        gpsGroups.get(key).records.push({
+            imei: imei,
+            place: place,
+            source: cells[5].textContent.trim(),
+            notes: cells[6].textContent.trim(),
+            recordedBy: cells[7].textContent.trim(),
+            recordedAt: cells[8].textContent.trim()
+        });
+    });
+
+    gpsGroups.forEach(function (group) {
+        const marker = L.marker(
+            [group.lat, group.lon],
+            { icon: gpsIcon }
+        ).addTo(historyMap);
 
         const popup = document.createElement("div");
 
-        function addAuthorizedDetail(label, value) {
-            const line = document.createElement("div");
-            const strong = document.createElement("strong");
+        group.records.forEach(function (record, index) {
+            const box = document.createElement("div");
 
-            strong.textContent = label + ": ";
-            line.appendChild(strong);
-            line.appendChild(
-                document.createTextNode(
-                    value == null || value === "" ? "-" : String(value)
-                )
-            );
-            popup.appendChild(line);
-        }
+            const heading = document.createElement("strong");
+            heading.textContent = "GPS Record " + (index + 1);
+            box.appendChild(heading);
 
-        addAuthorizedDetail("Authorized Location", location.location_name);
-        addAuthorizedDetail("Address", location.address);
-        addAuthorizedDetail("City", location.city);
-        addAuthorizedDetail("Type", location.location_type);
-        addAuthorizedDetail("Latitude", lat);
-        addAuthorizedDetail("Longitude", lon);
-        addAuthorizedDetail("Status", location.status);
-        
+            addDetail(box, "IMEI", record.imei);
+            addDetail(box, "Location", record.place);
+            addDetail(box, "Latitude", group.lat);
+            addDetail(box, "Longitude", group.lon);
+            addDetail(box, "Source", record.source);
+            addDetail(box, "Notes", record.notes);
+            addDetail(box, "Recorded By", record.recordedBy);
+            addDetail(box, "Date", record.recordedAt);
+
+            popup.appendChild(box);
+
+            if (index < group.records.length - 1) {
+                popup.appendChild(document.createElement("hr"));
+            }
+        });
+
         marker.bindPopup(popup);
         markers.push(marker);
-    });
-          
-const gpsLocationGroups = new Map();
 
-rows.forEach(function (row) {
-    const cells = row.querySelectorAll("td");
-
-    if (cells.length < 9) {
-        return;
-    }
-
-    const searchedIMEI = {{ (search_imei or '') | tojson }};
-
-    if (searchedIMEI) {
-        const rowIMEI = cells[0].textContent.trim();
-
-        if (rowIMEI !== searchedIMEI) {
-            return;
-        }
-    }
-
-    const imei = cells[0].textContent.trim();
-    const place = cells[1].textContent.trim();
-    const latText = cells[2].textContent.trim();
-    const lonText = cells[3].textContent.trim();
-    const recordedAt = cells[8].textContent.trim();
-
-    if (!latText || !lonText ||
-        latText === "-" || lonText === "-") {
-        return;
-    }
-
-    const lat = Number(latText);
-    const lon = Number(lonText);
-
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
-        lat < -90 || lat > 90 ||
-        lon < -180 || lon > 180) {
-        return;
-    }
-
-    const locationKey = lat.toFixed(6) + "," + lon.toFixed(6);
-
-    if (!gpsLocationGroups.has(locationKey)) {
-        gpsLocationGroups.set(locationKey, {
-            lat: lat,
-            lon: lon,
-            records: []
-        });
-    }
-
-    const source = cells[5].textContent.trim();
-    const notes = cells[6].textContent.trim();
-    const recordedBy = cells[7].textContent.trim();
-
-   
-gpsLocationGroups.get(locationKey).records.push({
-    imei: imei,
-    place: place,
-    recordedAt: recordedAt,
-    source: source,
-    notes: notes,
-    recordedBy: recordedBy
-});
-
-}); // Close rows.forEach
-
-gpsLocationGroups.forEach(function (group) {
-    const marker = L.marker([group.lat, group.lon], {
-        icon: gpsHistoryIcon
-    }).addTo(historyMap);
-
-    const popupContainer = document.createElement("div");
-    group.records.forEach(function (record, index) {
-        const recordBox = document.createElement("div");
-        recordBox.style.marginBottom = "10px";
-
-        function addLine(label, value) {
-            const line = document.createElement("div");
-            const strong = document.createElement("strong");
-
-            strong.textContent = label + ": ";
-            line.appendChild(strong);
-            line.appendChild(
-                document.createTextNode(
-                    value === undefined || value === null || value === ""
-                        ? "—"
-                        : String(value)
-                )
-            );
-
-            recordBox.appendChild(line);
-        }
-
-        const title = document.createElement("strong");
-        title.textContent = "GPS Record " + (index + 1);
-        recordBox.appendChild(title);
-
-        addLine("IMEI", record.imei);
-        addLine("Location", record.place);
-        addLine("Latitude", group.lat);
-        addLine("Longitude", group.lon);
-        addLine("Information Source", record.source);
-        addLine("Additional Notes", record.notes);
-        addLine("Recorded By", record.recordedBy);
-        addLine("Recorded at", record.recordedAt);
-
-        popupContainer.appendChild(recordBox);
-
-        if (index < group.records.length - 1) {
-            const divider = document.createElement("hr");
-            popupContainer.appendChild(divider);
-        }
+        coordinateKeys.add(
+            group.lat.toFixed(6) + "," + group.lon.toFixed(6)
+        );
     });
 
-    marker.bindPopup(popupContainer);
-    markers.push(marker);
-});
+    // --------------------------------
+    // AUTHORIZED LOCATIONS
+    // --------------------------------
+
+    const authorizedLocations = {{ authorized_locations | tojson }};
+
+    let authorizedCount = 0;
+
+    authorizedLocations.forEach(function (location) {
+        const lat = Number(location.latitude);
+        const lon = Number(location.longitude);
+
+        if (!validCoordinates(lat, lon)) return;
+
+        const key = lat.toFixed(6) + "," + lon.toFixed(6);
+
+        // Avoid duplicate markers at the same coordinates.
+        if (coordinateKeys.has(key)) return;
+
+        coordinateKeys.add(key);
+
+        const marker = L.marker(
+            [lat, lon],
+            { icon: authorizedIcon }
+        ).addTo(historyMap);
+
+        const popup = document.createElement("div");
+
+        addDetail(popup, "Authorized Location", location.location_name);
+        addDetail(popup, "Address", location.address);
+        addDetail(popup, "City", location.city);
+        addDetail(popup, "Type", location.location_type);
+        addDetail(popup, "Latitude", lat);
+        addDetail(popup, "Longitude", lon);
+        addDetail(popup, "Status", location.status);
+
+        marker.bindPopup(popup);
+        markers.push(marker);
+        authorizedCount++;
+    });
+
+    // --------------------------------
+    // MAP DISPLAY AND AUTO ZOOM
+    // --------------------------------
+
+    const gpsCount = Array.from(gpsGroups.values())
+        .reduce(function (total, group) {
+            return total + group.records.length;
+        }, 0);
 
     if (markers.length > 0) {
         historyMap.fitBounds(
             L.featureGroup(markers).getBounds(),
-            { padding: [25, 25], maxZoom: 15 }
+            {
+                padding: [30, 30],
+                maxZoom: 15
+            }
         );
 
-       const gpsHistoryCount = rows.length
-    ? Array.from(rows).filter(function (row) {
-        const cells = row.querySelectorAll("td");
+        message.textContent =
+            "GPS Records: " + gpsCount +
+            " | GPS Markers: " + gpsGroups.size +
+            " | Authorized Locations: " + authorizedCount;
 
-        if (cells.length < 9) {
-            return false;
-        }
+        message.className = "success";
 
-        const lat = Number(cells[2].textContent.trim());
-        const lon = Number(cells[3].textContent.trim());
-
-        return cells[2].textContent.trim() !== "-" &&
-               cells[3].textContent.trim() !== "-" &&
-               Number.isFinite(lat) &&
-               Number.isFinite(lon) &&
-               lat >= -90 && lat <= 90 &&
-               lon >= -180 && lon <= 180;
-    }).length
-    : 0;
-
-const authorizedCount = authorizedCoordinateKeys.size;
-
-message.textContent =
-    "GPS Records: " + gpsHistoryCount +
-    " | Unique GPS Markers: " + gpsLocationGroups.size +
-    " | Authorized Locations: " + authorizedCount +
-    " marker(s). Click a marker to view details.";
-
-message.className = "success";
-        
     } else {
         historyMap.setView([8.9806, 38.7578], 11);
 
         message.textContent =
-            "No valid GPS coordinates found in the saved history. Save an authorized location with both coordinates to display a marker.";
+            "No valid authorized GPS coordinates found. " +
+            "Save a location with valid coordinates and permission.";
+
         message.className = "hint";
     }
-    
+
     setTimeout(function () {
         historyMap.invalidateSize();
-    }, 200);
+    }, 300);
+
 })();
 </script>
 
