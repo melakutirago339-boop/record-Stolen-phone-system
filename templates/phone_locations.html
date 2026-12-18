@@ -513,41 +513,42 @@
                     </tr>
                 </thead>
 
-                <tbody>
-               <tr data-permission-confirmed="{{ 'true' if item.permission_confirmed else 'false' }}">
-                    <tr>
-                        <td>{{ item.imei }}</td>
-                        <td>{{ item.location }}</td>
+<tbody>
+    {% for item in locations %}
+    <tr data-permission-confirmed="{{ 'true' if item.permission_confirmed else 'false' }}">
+        <td>{{ item.imei }}</td>
+        <td>{{ item.location }}</td>
 
-                        <td>
-                            {{ item.latitude if item.latitude is not none else '-' }}
-                        </td>
+        <td>
+            {{ item.latitude if item.latitude is not none else '-' }}
+        </td>
 
-                        <td>
-                            {{ item.longitude if item.longitude is not none else '-' }}
-                        </td>
+        <td>
+            {{ item.longitude if item.longitude is not none else '-' }}
+        </td>
 
-                        <td>
-                            {% if item.latitude is not none and item.longitude is not none %}
-                               <a
-    class="location-map-link"
-    href="https://www.openstreetmap.org/?mlat={{ item.latitude }}&amp;mlon={{ item.longitude }}#map=16/{{ item.latitude }}/{{ item.longitude }}"
-    target="_blank"
-    rel="noopener noreferrer">
-    📍 Open Map
-</a>
-                            {% else %}
-                               <span class="no-gps">No GPS</span>
-                            {% endif %}
-                        </td>
+        <td>
+            {% if item.latitude is not none and item.longitude is not none %}
+                <a
+                    class="location-map-link"
+                    href="https://www.openstreetmap.org/?mlat={{ item.latitude }}&amp;mlon={{ item.longitude }}#map=16/{{ item.latitude }}/{{ item.longitude }}"
+                    target="_blank"
+                    rel="noopener noreferrer">
+                    📍 Open Map
+                </a>
+            {% else %}
+                <span class="no-gps">No GPS</span>
+            {% endif %}
+        </td>
 
-                        <td>{{ item.source or '-' }}</td>
-                        <td>{{ item.notes or '-' }}</td>
-                        <td>{{ item.recorded_by or '-' }}</td>
-                        <td>{{ item.recorded_at or '-' }}</td>
-                    </tr>
-                {% endfor %}
-                </tbody>
+        <td>{{ item.source or '-' }}</td>
+        <td>{{ item.notes or '-' }}</td>
+        <td>{{ item.recorded_by or '-' }}</td>
+        <td>{{ item.recorded_at or '-' }}</td>
+    </tr>
+    {% endfor %}
+</tbody>
+
             </table>
         </div>
         {% else %}
@@ -931,10 +932,7 @@ let marker = null;
     );
 
     rows.forEach(function (row) {
-        if (row.dataset.permissionConfirmed !== "true") {
-            return;
-        }
-
+        
         const cells = row.querySelectorAll("td");
 
         if (cells.length < 9) return;
